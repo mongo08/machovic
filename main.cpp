@@ -8,10 +8,11 @@ bool DirectionFlag = true; // Флаг направления для управ�
 const long ActionTime = 200; // Длительность двигательного действия (миллисекунды)
 volatile uint32_t countHall=0;
 uint32_t lastTimeMeasureHol=0,currentTimeMeasureHol=0,deltaTimeHol=0,lastTimePID=0,currentTimePID=0;
-float currentRPM=0.0,valRPM=400.0,Ki=0.3,Kp=0.5,Kd=0.0,integral=0.0,pError=0.0;
+float currentRPM=0.0,valRPM=0.0,Ki=0.3,Kp=0.5,Kd=0.0,integral=0.0,pError=0.0;
 volatile unsigned long lastPulseTime = 0;
 volatile unsigned long pulsePeriod = 0;
 volatile bool newPulse = false;
+bool invert=false;
 
 void setup() {
   Serial.begin(115200);
@@ -33,26 +34,52 @@ void updateParametr()
   if(Serial.available()>0)
   {
     String inputMsg=Serial.readString();
-    if(inputMsg.startsWith("F"))
+    if(inputMsg.startsWith("A"))
     {
-      digitalWrite(IN1, LOW);  
-      digitalWrite(IN2, LOW);
-      delay(500); 
-      digitalWrite(IN1, LOW);
-      digitalWrite(IN2, HIGH);
+      Serial.println(valRPM);
+      delay(100);
     }
-    if(inputMsg.startsWith("B"))
+    if(inputMsg.startsWith("T"))
     {
-      digitalWrite(IN1, LOW);  
-      digitalWrite(IN2, LOW); 
-      delay(500); 
-      digitalWrite(IN1, HIGH);
-      digitalWrite(IN2, LOW);
+      invert=true;
     }
     if(inputMsg.startsWith("R")) 
     {
       int getVal=inputMsg.substring(inputMsg.indexOf('=')+1).toInt();
-      valRPM=getVal;
+      valRPM=abs(getVal);
+      if(getVal<0)
+      {
+        digitalWrite(IN1, LOW);  
+        digitalWrite(IN2, LOW);
+        delay(500); 
+        if(!invert)
+        {
+          digitalWrite(IN1, LOW);
+          digitalWrite(IN2, HIGH);
+        }
+        else
+        {
+          digitalWrite(IN1, HIGH);
+          digitalWrite(IN2, LOW);
+        }
+      }
+      else 
+      {
+        digitalWrite(IN1, LOW);  
+        digitalWrite(IN2, LOW); 
+        delay(500); 
+        if(!invert)
+        {
+          digitalWrite(IN1, HIGH);
+          digitalWrite(IN2, LOW);
+        }
+        else
+        {
+          digitalWrite(IN1, LOW);
+          digitalWrite(IN2, HIGH);
+        }
+        
+      }
     }
     if(inputMsg.startsWith("Ki")) 
     {
@@ -124,6 +151,7 @@ void workHol()
 }
 
 void loop() {
+  
   updateParametr();
   workHol();
   workMotor();
